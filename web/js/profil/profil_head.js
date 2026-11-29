@@ -215,7 +215,8 @@
     Großbritannien: "GBR",
     Australien: "AUS",
     Schweden: "SWE",
-    Irland: "IRL"
+    Irland: "IRL",
+    Südafrika: "ZAF"
   };
 
   const LV_STATE_LABEL = {
@@ -264,7 +265,8 @@
     GBR: "GREAT BRITAIN",
     AUS: "AUSTRALIA",
     SWE: "SWEDEN",
-    IRL: "IRELAND"
+    IRL: "IRELAND",
+    ZAF: "SOUTH AFRICA"
   };
 
   function iso3FromLand(landName) {
@@ -314,7 +316,8 @@
     "Niederlande",
     "Großbritannien",
     "Schweden",
-    "Irland"
+    "Irland",
+    "Südafrika"
   ]);
 
   function countriesFromAthlete(a) {

@@ -102,7 +102,8 @@
     Großbritannien: "GBR",
     Australien: "AUS",
     Schweden: "SWE",
-    Irland: "IRL"
+    Irland: "IRL",
+    Südafrika: "ZAF"
   };
 
   const ISO3_TO_EN = {
@@ -120,7 +121,8 @@
     GBR: "GREAT BRITAIN",
     AUS: "AUSTRALIA",
     SWE: "SWEDEN",
-    IRL: "IRELAND"
+    IRL: "IRELAND",
+    ZAF: "SOUTH AFRICA"
   };
 
   const LV_STATE_LABEL = {
