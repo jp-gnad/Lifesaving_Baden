@@ -834,15 +834,15 @@
     const historyRow = head.querySelector('.kv[data-key="Historie"]');
     if (!historyRow) return;
 
-    const achievements = h("span", { class: "historie-wrap" });
+    const achievements = h("span", { class: "record-achievements" });
     for (const [code, label] of [["WJR", "Juniorenweltrekord"], ["WR", "Weltrekord"]]) {
       const count = counts[code];
       if (!count) continue;
-      achievements.appendChild(h("span", { class: "historie-badge" },
+      achievements.appendChild(h("span", { class: "record-achievement" },
         h("span", { class: "historie-count" }, `${count}×`),
         h("img", {
-          class: "historie-icon",
-          src: `${HISTORIE_ICON_BASE}/${code}.svg`,
+          class: "record-icon",
+          src: `${HISTORIE_ICON_BASE}/${code}.svg?v=20261206-2`,
           alt: code,
           title: label
         })

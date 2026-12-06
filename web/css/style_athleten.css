@@ -449,6 +449,24 @@ main#content {
   margin-right: 0.75rem;
 }
 
+.record-achievements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+}
+
+.record-achievement {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.record-icon {
+  display: block;
+  width: auto;
+  height: 1.15rem;
+}
+
 .ath-profile-meta .kv-og .v.og-v {
   display: flex;
   flex-direction: column;
@@ -2682,13 +2700,6 @@ main#content {
   display: flex;
   align-items: center;
   gap: 0.15rem;
-}
-
-.meet-record-badges img {
-  display: block;
-  width: 2rem;
-  height: 1.3rem;
-  object-fit: contain;
 }
 
 .meet-row {

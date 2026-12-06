@@ -1493,7 +1493,8 @@
       for (const type of types) {
         const label = type === "WJR" ? "Juniorenweltrekord" : "Weltrekord";
         badges.appendChild(h("img", {
-          src: `./assets/png/historie/${type}.svg`,
+          class: "record-icon",
+          src: `./assets/png/historie/${type}.svg?v=20261206-2`,
           alt: label,
           title: label
         }));
