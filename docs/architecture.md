@@ -47,7 +47,8 @@ Fast alle Seiten nutzen dieselben Grundbausteine:
 - `excel_loader.js`
   - Laedt `xlsx.full.min.js` bei Bedarf.
   - Kapselt Excel-URLs.
-  - Bietet Workbook-Cache pro Seitenaufruf.
+  - Bietet Workbook-Cache pro Seitenaufruf und validiert Datenabrufe standardmaessig per HTTP.
+  - Mit dem Script-Attribut data-refresh-on-return prueft der Loader beim erneuten Anzeigen der Seite die geladenen Dateien per HEAD und laedt die Seite bei einer neuen Version neu.
 - `club_names.js`
   - Gemeinsame Club-Zuordnungen fuer Clubs, Athleten und Tabellen: Bodman-Ludwigshafen, Muellheim-Neuenburg, Teningen, Waldshut-Tiengen und Villingen-Schwenningen mit ihren jeweiligen Vorgaengern.
   - `normalize` liefert den gemeinsamen Clubnamen; `affiliation` bewahrt bei entsprechend konfigurierten Zusammenschluessen die historische Ortsgruppe fuer einzelne Leistungen und Athleten-Wettkaempfe.

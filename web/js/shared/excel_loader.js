@@ -57,6 +57,9 @@
 
   let xlsxPromise = null;
   const workbookCache = new Map();
+  const refreshOnReturn = document.currentScript?.hasAttribute("data-refresh-on-return");
+  const loadedVersions = new Map();
+  let checkingForUpdates = false;
 
   function normalizeUrl(excelUrl) {
     const raw = String(excelUrl || "").trim();
@@ -95,6 +98,54 @@
     return /^https?:\/\//i.test(String(url || "").trim()) ? { mode: "cors" } : {};
   }
 
+  function readVersion(response) {
+    return {
+      etag: response.headers.get("ETag")?.replace(/^W\//, ""),
+      lastModified: Date.parse(response.headers.get("Last-Modified"))
+    };
+  }
+
+  function rememberVersion(url, response) {
+    const version = readVersion(response);
+    if ((version.etag || Number.isFinite(version.lastModified)) && !loadedVersions.has(url)) {
+      loadedVersions.set(url, version);
+    }
+  }
+
+  async function hasNewVersion(url, previous) {
+    const response = await fetch(url, { ...getFetchOptions(url), method: "HEAD", cache: "no-store" });
+    if (!response.ok) return false;
+
+    const current = readVersion(response);
+    // A CDN node may still be serving an older deployment.
+    if (current.lastModified < previous.lastModified) return false;
+    if (current.etag && previous.etag) return current.etag !== previous.etag;
+    return current.lastModified > previous.lastModified;
+  }
+
+  async function refreshIfChanged() {
+    if (checkingForUpdates || !loadedVersions.size || document.visibilityState !== "visible") return;
+
+    checkingForUpdates = true;
+    try {
+      const checks = await Promise.allSettled(
+        Array.from(loadedVersions, ([url, version]) => hasNewVersion(url, version))
+      );
+      if (document.visibilityState === "visible" && checks.some((check) => check.status === "fulfilled" && check.value)) {
+        window.location.reload();
+      }
+    } finally {
+      checkingForUpdates = false;
+    }
+  }
+
+  if (refreshOnReturn) {
+    document.addEventListener("visibilitychange", refreshIfChanged);
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) refreshIfChanged();
+    });
+  }
+
   async function fetchFirstAvailable(urls, init = {}) {
     const candidates = dedupeUrls(urls);
     let lastError = null;
@@ -104,6 +155,7 @@
 
       try {
         const response = await fetch(normalized, {
+          cache: "no-cache",
           ...getFetchOptions(candidate),
           ...init
         });
@@ -112,6 +164,9 @@
           throw new Error(`HTTP ${response.status}`);
         }
 
+        if (refreshOnReturn && (!init.method || /^get$/i.test(init.method))) {
+          rememberVersion(normalized, response);
+        }
         return { response, url: normalized };
       } catch (error) {
         lastError = new Error(`${normalized} -> ${error?.message || error}`);
