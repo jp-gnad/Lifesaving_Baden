@@ -830,6 +830,27 @@
     return wrap;
   }
 
+  ProfileHead.showRecordAchievements = (head, counts) => {
+    const historyRow = head.querySelector('.kv[data-key="Historie"]');
+    if (!historyRow) return;
+
+    const achievements = h("span", { class: "historie-wrap" });
+    for (const [code, label] of [["WJR", "Juniorenweltrekord"], ["WR", "Weltrekord"]]) {
+      const count = counts[code];
+      if (!count) continue;
+      achievements.appendChild(h("span", { class: "historie-badge" },
+        h("span", { class: "historie-count" }, `${count}×`),
+        h("img", {
+          class: "historie-icon",
+          src: `${HISTORIE_ICON_BASE}/${code}.svg`,
+          alt: code,
+          title: label
+        })
+      ));
+    }
+    if (achievements.childElementCount) historyRow.after(KV("Erfolge", achievements));
+  };
+
   function createAthProfileHead(ax) {
     const gt = genderTag(ax.geschlecht);
     const ak = akLabelFromJahrgang(ax.jahrgang);

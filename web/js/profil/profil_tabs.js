@@ -1483,7 +1483,26 @@
     scheduleBestLabelFit(refs.bestGrid);
   }
 
-  function renderMeetsSection(a) {
+  ProfileTabs.showRecordBadges = (root, badgesByResult) => {
+    if (!badgesByResult.size) return;
+
+    for (const time of root.querySelectorAll("[data-record-result]")) {
+      const types = badgesByResult.get(time.dataset.recordResult);
+      if (!types) continue;
+      const badges = h("span", { class: "meet-record-badges" });
+      for (const type of types) {
+        const label = type === "WJR" ? "Juniorenweltrekord" : "Weltrekord";
+        badges.appendChild(h("img", {
+          src: `./assets/png/historie/${type}.svg`,
+          alt: label,
+          title: label
+        }));
+      }
+      time.prepend(badges);
+    }
+  };
+
+  function renderMeetsSection(a, badgesByResult) {
     const allMeets = Array.isArray(a.meets) ? a.meets.slice() : [];
     const jahrgang = Number(a?.jahrgang);
 
@@ -1671,6 +1690,8 @@
           });
         }
       });
+
+      ProfileTabs.showRecordBadges(listWrap, badgesByResult);
     }
 
     function ageLabelAtMeet(dateStr) {
@@ -1719,7 +1740,8 @@
       for (const f of F) {
         for (let i = 0; i < runs.length; i++) {
           const run = runs[i];
-          const t = run[`${f.base}_Zeit`];
+          const timeField = `${f.base}_Zeit`;
+          const t = run[timeField];
           const p = run[`${f.base}_Platz`];
 
           const hasAny = (t && String(t).trim() !== "") || (p && String(p).trim() !== "");
@@ -1754,7 +1776,10 @@
             h("div", { class: "meet-res" },
               discWrap,
               placeEl,
-              h("span", { class: "t" }, (t && String(t).trim() !== "") ? String(t) : "—")
+              h("span", {
+                class: "t",
+                "data-record-result": t && run._exportRow ? `${run._exportRow}:${timeField}` : null
+              }, (t && String(t).trim() !== "") ? String(t) : "—")
             )
           );
         }
@@ -2206,7 +2231,7 @@
     return bar;
   }
 
-  function renderAthTabsAndPanels(ax, refs) {
+  function renderAthTabsAndPanels(ax, refs, badgesByResult = new Map()) {
     const comparisonState = createChartComparisonState();
     const calcParts =
       global.ProfileLSC && typeof global.ProfileLSC.createOverviewParts === "function"
@@ -2235,7 +2260,7 @@
           lscSection
         )
       ),
-      h("div", { class: "ath-tab-panel", "data-key": "meets" }, renderMeetsSection(ax))
+      h("div", { class: "ath-tab-panel", "data-key": "meets" }, renderMeetsSection(ax, badgesByResult))
     );
 
     const tabs = renderAthTabs(["Bestzeiten", "Info", "LSC", "Wettkämpfe"], "Bestzeiten", (key) => {
@@ -2274,9 +2299,9 @@
 
   ProfileTabs.renderAthTabsAndPanels = renderAthTabsAndPanels;
 
-  ProfileTabs.createAthTabsWrap = (ax) => {
+  ProfileTabs.createAthTabsWrap = (ax, badgesByResult) => {
     const refs = { bestGrid: null, bestBtn50: null, bestBtn25: null };
-    const el = renderAthTabsAndPanels(ax, refs);
+    const el = renderAthTabsAndPanels(ax, refs, badgesByResult);
     return el;
   };
 

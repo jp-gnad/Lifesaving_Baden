@@ -69,6 +69,7 @@ Fast alle Seiten nutzen dieselben Grundbausteine:
   - Athleten-Suche, Top-10, Datenaufbereitung
 - `web/js/profil/`
   - Profilkopf, Tabs, Charts, LSC-Berechnung
+  - `profil.js` laedt `records.json` parallel zur Arbeitsmappe und ergaenzt Erfolge und Rekord-SVGs. Die Zuordnung zur Wettkampfzeit prueft Athlet, Wettkampf, Datum, Lauf und Disziplinzeit.
 - `web/js/clubs/`
   - Club-Daten, Suche, Profilansicht, Top-10
   - `clubs_profile_achievements.js` rendert im Clubprofil die Wettkampfbeteiligungen und Gold-/Silber-/Bronzebilanz. Das Modul wird vor `clubs_profil.js` geladen und erhaelt dessen Datenloader und Gliederungs-/Athletennormalisierung als Hilfsfunktionen. Die Berechnung arbeitet unabhaengig von der Anzeige auf `Tabelle2`; Tests: `node --test scripts/test_club_achievements.cjs`.

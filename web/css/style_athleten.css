@@ -2668,9 +2668,27 @@ main#content {
 }
 
 .meet-res .t {
+  position: relative;
   justify-self: end;
   margin-right: 15px;
   font-variant-numeric: tabular-nums;
+}
+
+.meet-record-badges {
+  position: absolute;
+  right: calc(100% + 0.25rem);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.meet-record-badges img {
+  display: block;
+  width: 2rem;
+  height: 1.3rem;
+  object-fit: contain;
 }
 
 .meet-row {

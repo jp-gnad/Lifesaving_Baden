@@ -55,6 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const HERO_PORTRAIT_EXTS = ["jpg", "jpeg", "png", "JPG", "JPEG", "PNG"];
 
   let AllMeetsByAthleteId = new Map();
+  let recordsByAthletePromise;
   let heroBgRequestId = 0;
 
   function getHeroEl() {
@@ -222,6 +223,15 @@ document.addEventListener("DOMContentLoaded", () => {
     BV_natio: 27,
   };
 
+  const RECORD_TIME_FIELDS = {
+    D1: "100m_Lifesaver_Zeit",
+    D2: "50m_Retten_Zeit",
+    D3: "200m_SuperLifesaver_Zeit",
+    D4: "100m_Kombi_Zeit",
+    D5: "100m_Retten_Zeit",
+    D6: "200m_Hindernis_Zeit"
+  };
+
   function excelSerialToISO(n) {
     const num = Number(n);
     if (!Number.isFinite(num)) return "";
@@ -279,6 +289,68 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/[^a-z0-9\-]/g, "");
     const g = String(gender || "").toLowerCase().startsWith("w") ? "w" : "m";
     return `ath_${base}_${birthYear || "x"}_${g}`;
+  }
+
+  async function loadRecordsByAthlete() {
+    const byAthlete = new Map();
+
+    try {
+      const { response } = await getExcelLoader().fetchFirstAvailable(
+        ["./data/records.json"],
+        { priority: "low" }
+      );
+      const data = await response.json();
+      if (!Array.isArray(data?.records)) return byAthlete;
+
+      for (const record of data.records) {
+        if (record?.recordType !== "WR" && record?.recordType !== "WJR") continue;
+        const name = String(record.athlete ?? "").trim();
+        const gender = String(record.gender ?? "").trim();
+        if (!name || !gender) continue;
+
+        const year = parseTwoDigitYearWithMeetYear(record.birthYearCode, record.date);
+        const id = makeAthleteId(name, gender, year);
+        if (!byAthlete.has(id)) byAthlete.set(id, []);
+        byAthlete.get(id).push(record);
+      }
+    } catch (error) {
+      console.warn("Rekorde konnten nicht geladen werden.", error);
+    }
+
+    return byAthlete;
+  }
+
+  function addRecordBadges(records, meets, badgesByResult) {
+    const { parseTimeToSec } = window.ProfileTabsInternals;
+    const counts = { WJR: 0, WR: 0 };
+
+    for (const record of records) {
+      counts[record.recordType]++;
+      const timeField = RECORD_TIME_FIELDS[record.disciplineId];
+      const centiseconds = Math.round(parseTimeToSec(record.time) * 100);
+      if (!timeField || record.hasTime === false || !Number.isFinite(centiseconds)) continue;
+
+      const run = String(record.lauf ?? "").trim();
+      const pool = normalizePool(record.bahn);
+      const matches = meets.filter(meet =>
+        meet.meet_name === record.competition &&
+        meet.date === record.date &&
+        (!run || meet.Vorläufe === run) &&
+        (!pool || meet.pool === pool) &&
+        Math.round(parseTimeToSec(meet[timeField]) * 100) === centiseconds
+      );
+
+      // A newer Excel export can shift row numbers. Only fall back to an unambiguous result.
+      const meet = matches.find(entry => entry._exportRow === Number(record.exportRow))
+        || (matches.length === 1 ? matches[0] : null);
+      if (!meet) continue;
+
+      const resultKey = `${meet._exportRow}:${timeField}`;
+      if (!badgesByResult.has(resultKey)) badgesByResult.set(resultKey, new Set());
+      badgesByResult.get(resultKey).add(record.recordType);
+    }
+
+    return counts;
   }
 
   function mapRowToAthleteMinimal(row) {
@@ -347,6 +419,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const meet = mapRowToMeet(row);
+      meet._exportRow = i + 1;
       if (!meetsById.has(aMin.id)) meetsById.set(aMin.id, []);
       meetsById.get(aMin.id).push(meet);
     }
@@ -464,8 +537,9 @@ document.addEventListener("DOMContentLoaded", () => {
       ? window.ProfileHead.createAthProfileHead(ax)
       : h("div", { class: "ath-profile-head" });
 
+    const badgesByResult = new Map();
     const tabsWrap = window.ProfileTabs && typeof window.ProfileTabs.createAthTabsWrap === "function"
-      ? window.ProfileTabs.createAthTabsWrap(ax)
+      ? window.ProfileTabs.createAthTabsWrap(ax, badgesByResult)
       : h("div", { class: "ath-tabs-wrap" });
 
     const note = window.ProfileNote && typeof window.ProfileNote.createAthProfileNote === "function"
@@ -473,6 +547,15 @@ document.addEventListener("DOMContentLoaded", () => {
       : h("div", { class: "ath-profile-section muted" });
 
     mount.append(head, tabsWrap, note);
+
+    recordsByAthletePromise.then((byAthlete) => {
+      const records = byAthlete.get(ax.id);
+      if (!records?.length || !head.isConnected) return;
+
+      const counts = addRecordBadges(records, AllMeetsByAthleteId.get(ax.id) || [], badgesByResult);
+      window.ProfileHead?.showRecordAchievements(head, counts);
+      window.ProfileTabs?.showRecordBadges(tabsWrap, badgesByResult);
+    });
 
     if (window.ProfileHead && typeof window.ProfileHead.installNameFitHandlerOnce === "function") {
       window.ProfileHead.installNameFitHandlerOnce();
@@ -498,6 +581,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener("DOMContentLoaded", async () => {
     renderApp();
+    recordsByAthletePromise = loadRecordsByAthlete();
     await new Promise(requestAnimationFrame);
 
     try {
