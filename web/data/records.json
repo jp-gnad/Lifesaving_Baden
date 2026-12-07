@@ -1,11 +1,11 @@
 {
   "schemaVersion":1,
-  "generatedAt":"2026-12-06T19:42:45",
+  "generatedAt":"2026-12-07T19:20:27",
   "sourceFile":"test (1).xlsx",
   "sourceSheet":"Tabelle2",
   "recordCount":2,
   "records": [
     {"id":"r21964-d2","recordType":"WJR","exportRow":21964,"sourceRow":21966,"disciplineId":"D2","disciplineIndex":2,"timeColumn":"E","time":"0:28,96","hasTime":true,"placement":"3","athlete":"Leo Ilias Baumann","athleteKey":"baumann,aleoailias","gender":"m","birthYearCode":"8","competition":"DP - 2024","date":"2024-11-23","dateSerial":45619,"lauf":"1","bahn":"50","rule":"International","country":"Deutschland","startRight":"BV","wertung":"Einzel-/Mehrkampf","sourceWertung":"Einzel-/4Kampf","og":"Völklingen","bz":"Saarbrücken","lv":"SL","bv":"GER","overallPlace":"1"},
-    {"id":"r29208-d3","recordType":"WJR","exportRow":29208,"sourceRow":29210,"disciplineId":"D3","disciplineIndex":3,"timeColumn":"F","time":"2:06,36","hasTime":true,"placement":"1","athlete":"Leo Ilias Baumann","athleteKey":"baumann,aleoailias","gender":"m","birthYearCode":"8","competition":"LWC-National-Youth - 2026","date":"2026-12-06","dateSerial":46362,"lauf":"2","bahn":"50","rule":"International","country":"Südafrika","startRight":"BV","wertung":"Einzelkampf","sourceWertung":"Einzelkampf","og":"Völklingen","bz":"Saarbrücken","lv":"SL","bv":"GER","overallPlace":""}
+    {"id":"r29210-d3","recordType":"WJR","exportRow":29210,"sourceRow":29212,"disciplineId":"D3","disciplineIndex":3,"timeColumn":"F","time":"2:06,36","hasTime":true,"placement":"1","athlete":"Leo Ilias Baumann","athleteKey":"baumann,aleoailias","gender":"m","birthYearCode":"8","competition":"LWC-National-Youth - 2026","date":"2026-12-06","dateSerial":46362,"lauf":"2","bahn":"50","rule":"International","country":"Südafrika","startRight":"BV","wertung":"Einzelkampf","sourceWertung":"Einzelkampf","og":"Völklingen","bz":"Saarbrücken","lv":"SL","bv":"GER","overallPlace":""}
   ]
 }

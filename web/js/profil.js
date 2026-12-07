@@ -295,8 +295,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const byAthlete = new Map();
 
     try {
-      const { response } = await getExcelLoader().fetchFirstAvailable(
-        ["./data/records.json"],
+      const loader = getExcelLoader();
+      const { response } = await loader.fetchFirstAvailable(
+        loader.getUrlCandidates("recordsData"),
         { priority: "low" }
       );
       const data = await response.json();

@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, "../web/js/shared/excel_load
 const updated = "Sun, 06 Dec 2026 06:00:00 GMT";
 const original = "Sun, 06 Dec 2026 05:00:00 GMT";
 
-function loadExcelLoader(fetch, refreshOnReturn = true) {
+function loadExcelLoader(fetch, refreshOnReturn = true, protocol = "https:") {
   const listeners = new Map();
   const addEventListener = (event, callback) => listeners.set(event, callback);
   const document = {
@@ -18,7 +18,7 @@ function loadExcelLoader(fetch, refreshOnReturn = true) {
   };
   let reloads = 0;
   const window = {
-    location: { protocol: "https:", reload: () => { reloads++; } },
+    location: { protocol, reload: () => { reloads++; } },
     XLSX: { read: () => ({}) },
     addEventListener
   };
@@ -120,4 +120,24 @@ test("pages without automatic reload still check for fresh data on load", async 
 
   assert.deepEqual(requests, ["no-cache"]);
   assert.equal(page.reloadCount(), 0);
+});
+
+test("record downloads use the hosted fallback only when the profile is opened as a file", async () => {
+  const requests = [];
+  const fetch = async (url, options) => {
+    requests.push({ url, mode: options.mode });
+    return new Response("{}", { status: url.includes(".github.io") ? 404 : 200 });
+  };
+
+  for (const protocol of ["https:", "http:", "file:"]) {
+    const { loader } = loadExcelLoader(fetch, false, protocol);
+    await loader.fetchFirstAvailable(loader.getUrlCandidates("recordsData"));
+  }
+
+  assert.deepEqual(requests, [
+    { url: "./data/records.json", mode: undefined },
+    { url: "./data/records.json", mode: undefined },
+    { url: "https://jp-gnad.github.io/Lifesaving_Baden/web/data/records.json", mode: "cors" },
+    { url: "https://raw.githubusercontent.com/jp-gnad/Lifesaving_Baden/main/web/data/records.json", mode: "cors" }
+  ]);
 });

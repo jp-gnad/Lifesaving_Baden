@@ -38,6 +38,13 @@
             `${REMOTE_DATA_BASE}/records_kriterien.xlsx`,
             `${REMOTE_LEGACY_BASE}/records_kriterien.xlsx`
           ],
+    recordsData:
+      window.location.protocol === "file:"
+        ? [
+            `${PAGES_WEB_BASE}/data/records.json`,
+            `${REMOTE_DATA_BASE}/records.json`
+          ]
+        : ["./data/records.json"],
     top10Data:
       window.location.protocol === "file:"
         ? [
