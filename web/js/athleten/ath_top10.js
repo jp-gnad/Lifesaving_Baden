@@ -43,6 +43,7 @@
   const CAP_FALLBACK_FILE = "Cap-BA.svg";
   const CAP_FALLBACK_URL = `${FLAG_BASE_URL}/${encodeURIComponent(CAP_FALLBACK_FILE)}`;
   const DAY_MS = 24 * 60 * 60 * 1000;
+  const GERMANY_COUNTRY_VALUES = new Set(["DEUTSCHLAND", "GERMANY", "GER", "DEU", "DE"]);
   const DISCIPLINE_TIME_KEYS = [
     "100m_Lifesaver_Zeit",
     "50m_Retten_Zeit",
@@ -440,7 +441,7 @@
 
   function isForeignMeet(meet) {
     const country = String(meet?.Land || "").trim().toUpperCase();
-    return !!country && country !== "GER";
+    return !!country && !GERMANY_COUNTRY_VALUES.has(country);
   }
 
   function countStartsAtMeet(meet) {
@@ -521,16 +522,17 @@
         const key = competitionKey(meet);
         const year = Number(String(meet?.date || "").slice(0, 4));
         const isCurrent = isMeetInCurrentWindow(meet);
+        const isForeign = key && isForeignMeet(meet);
 
         overallStarts += meetStarts;
         if (key) overallCompetitions.add(key);
-        if (key && isForeignMeet(meet)) overallForeignCompetitions.add(key);
+        if (isForeign) overallForeignCompetitions.add(key);
         if (Number.isFinite(year) && year > 0) activeYears.add(year);
 
         if (isCurrent) {
           currentStarts += meetStarts;
           if (key) currentCompetitions.add(key);
-          if (key && isForeignMeet(meet)) currentForeignCompetitions.add(key);
+          if (isForeign) currentForeignCompetitions.add(key);
         }
       }
 
@@ -1096,7 +1098,7 @@
       return "Es werden nur badische Athleten berücksichtigt. Gezählt werden die aktiven Kalenderjahre im gesamten Datenbestand.";
     }
     if (group?.key === "auslandswettkaempfe") {
-      return `Es werden nur badische Athleten berücksichtigt. Gezählt werden eindeutige Wettkämpfe außerhalb von GER${isCurrent ? range : " im gesamten Datenbestand"}.`;
+      return `Es werden nur badische Athleten berücksichtigt. Gezählt werden pro Person eindeutige Wettkämpfe, die außerhalb Deutschlands stattgefunden haben${isCurrent ? range : " im gesamten Datenbestand"}.`;
     }
     return "";
   }
