@@ -219,37 +219,6 @@
     Südafrika: "ZAF"
   };
 
-  const LV_STATE_LABEL = {
-    BA: "LV Baden",
-    BW: "LV Baden-Württemberg",
-    BAY: "LV Bayern",
-    BY: "LV Bayern",
-    BE: "LV Berlin",
-    BB: "LV Brandenburg",
-    HB: "LV Bremen",
-    HH: "LV Hamburg",
-    HE: "LV Hessen",
-    MV: "LV Mecklenburg-Vorp.",
-    NI: "LV Niedersachsen",
-    NR: "LV Nordrhein",
-    NRH: "LV Nordrhein",
-    NO: "LV Nordrhein",
-    NW: "LV Nordrhein",
-    NRW: "LV Nordrhein-Westfalen",
-    WE: "LV Westfalen",
-    WF: "LV Westfalen",
-    WL: "LV Westfalen",
-    RP: "LV Rheinland-Pfalz",
-    SL: "LV Saarland",
-    SN: "LV Sachsen",
-    ST: "LV Sachsen-Anhalt",
-    SH: "LV Schleswig-Holstein",
-    TH: "LV Thüringen",
-    WU: "LV Württemberg",
-    WUE: "LV Württemberg",
-    "WÜ": "LV Württemberg",
-  };
-
   const ISO3_TO_EN = {
     GER: "GERMANY",
     POL: "POLAND",
@@ -282,14 +251,6 @@
     return s.toUpperCase();
   }
 
-
-  function deriveAffiliation(a) {
-    const ogKey = String(a?.ortsgruppe || "").trim();
-    const lvCode = String(a?.LV_state ?? a?.lv_state ?? "").trim().toUpperCase();
-    const bvCode = normalizeBVCode(a?.BV_natio ?? a?.BV_nation ?? "");
-
-    return { ogKey, lvCode, bvCode };
-  }
 
   function formatOrtsgruppe(raw) {
     let s = (raw || "").toString().trim();
@@ -589,10 +550,10 @@
         const t = isNaN(d.getTime()) ? -Infinity : d.getTime();
 
         if (sr === "LV") {
-          const code = String(r?.LV_state ?? m?.LV_state ?? "").trim().toUpperCase();
-          if (!code) continue;
-          const prev = lvMap.get(code);
-          if (prev == null || t > prev) lvMap.set(code, t);
+          const lv = global.ProfileLv.resolve(r?.LV_state ?? m?.LV_state);
+          if (!lv.capFile) continue;
+          const prev = lvMap.get(lv.code);
+          if (!prev || t > prev.t) lvMap.set(lv.code, { ...lv, t });
         }
 
         if (sr === "BV") {
@@ -605,9 +566,7 @@
       }
     }
 
-    const lvList = Array.from(lvMap.entries())
-      .map(([code, t]) => ({ code, t }))
-      .sort((a, b) => a.t - b.t);
+    const lvList = Array.from(lvMap.values()).sort((a, b) => a.t - b.t);
 
     const bvList = Array.from(bvMap.entries())
       .map(([code, t]) => ({ code, t }))
@@ -617,12 +576,12 @@
 
     const wrap = h("div", { class: "sr-icons", "aria-label": "Startrechte" });
 
-    const makeImg = (code, srLabel) =>
+    const makeImg = (file, label) =>
       h("img", {
         class: "sr-icon",
-        src: `${FLAG_BASE_URL}/Cap-${encodeURIComponent(code)}.svg`,
-        alt: `${srLabel} ${code}`,
-        title: `${srLabel} ${code}`,
+        src: `${FLAG_BASE_URL}/${encodeURIComponent(file)}`,
+        alt: label,
+        title: label,
         loading: "lazy",
         decoding: "async",
         onerror: (e) => e.currentTarget.remove(),
@@ -630,22 +589,17 @@
 
     if (lvList.length) {
       const gLv = h("span", { class: "sr-group sr-group--lv", "aria-label": "LV Startrechte" });
-      lvList.forEach((x) => gLv.appendChild(makeImg(x.code, "LV")));
+      lvList.forEach(({ capFile, label }) => gLv.appendChild(makeImg(capFile, label)));
       wrap.appendChild(gLv);
     }
 
     if (bvList.length) {
       const gBv = h("span", { class: "sr-group sr-group--bv", "aria-label": "BV Startrechte" });
-      bvList.forEach((x) => gBv.appendChild(makeImg(x.code, "BV")));
+      bvList.forEach(({ code }) => gBv.appendChild(makeImg(`Cap-${code}.svg`, `BV ${code}`)));
       wrap.appendChild(gBv);
     }
 
     return wrap;
-  }
-
-  function currentOrtsgruppeFromMeets(a) {
-    const aff = deriveAffiliation(a);
-    return aff.ogKey || String(a?.ortsgruppe || "").trim();
   }
 
   function capFilesFromOrtsgruppe(rawOG) {
@@ -653,12 +607,6 @@
     if (!og) return [CAP_FALLBACK_FILE];
     const keys = [og.replace(/[\/\\]/g, "-"), og.replace(/[\/\\]/g, "")];
     return [...new Set(keys.filter(Boolean))].map((key) => `Cap-${key}.svg`);
-  }
-
-  function capFileFromLVCode(rawCode) {
-    const code = String(rawCode || "").trim().toUpperCase();
-    if (!code) return "";
-    return `Cap-${code}.svg`;
   }
 
   function capFileFromBVCode(rawCode) {
@@ -672,13 +620,14 @@
   }
 
   function renderProfileCap(a) {
-    const aff = deriveAffiliation(a);
-    const ogNow = aff.ogKey || String(a?.ortsgruppe || "").trim();
+    const ogNow = String(a?.ortsgruppe || "").trim();
+    const { capFile: lvCapFile } = global.ProfileLv.resolve(a?.LV_state ?? a?.lv_state);
+    const bvCode = normalizeBVCode(a?.BV_natio ?? a?.BV_nation);
 
     const candidates = [
-      ...capFilesFromOrtsgruppe(aff.ogKey || ogNow).map((file) => ({ file, toned: false })),
-      { file: capFileFromLVCode(aff.lvCode), toned: true },
-      { file: capFileFromBVCode(aff.bvCode), toned: true }
+      ...capFilesFromOrtsgruppe(ogNow).map((file) => ({ file, toned: false })),
+      { file: lvCapFile, toned: true },
+      { file: capFileFromBVCode(bvCode), toned: true }
     ].filter((x) => String(x.file || "").trim());
 
     const wrap = h("div", { class: "ath-avatar xl ath-profile-cap" });
@@ -699,7 +648,7 @@
   function collectOrtsgruppenForAthlete(ax) {
     const set = new Set();
 
-    const curr = currentOrtsgruppeFromMeets(ax) || ax.ortsgruppe || "";
+    const curr = String(ax.ortsgruppe || "").trim();
     if (curr) set.add(String(curr).trim());
 
     const meets = Array.isArray(ax.meets) ? ax.meets : [];

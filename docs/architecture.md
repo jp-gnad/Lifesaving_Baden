@@ -69,6 +69,7 @@ Fast alle Seiten nutzen dieselben Grundbausteine:
   - Athleten-Suche, Top-10, Datenaufbereitung
 - `web/js/profil/`
   - Profilkopf, Tabs, Charts, LSC-Berechnung
+  - `profil_lv.js` ordnet LV-Kürzel und ausgeschriebene Namen den Anzeigenamen und Cap-Dateien für Profilkopf und Tabs zu.
   - `profil.js` laedt `records.json` parallel zur Arbeitsmappe und ergaenzt Erfolge und Rekord-SVGs. Die Zuordnung zur Wettkampfzeit prueft Athlet, Wettkampf, Datum, Lauf und Disziplinzeit.
   - Beim direkten Aufruf ueber `file://` bezieht das Profil die Rekorddaten von GitHub Pages oder aus dem GitHub-Repository. Lokal bearbeitete Daten lassen sich ueber den lokalen HTTP-Server pruefen.
 - `web/js/clubs/`

@@ -125,37 +125,6 @@
     ZAF: "SOUTH AFRICA"
   };
 
-  const LV_STATE_LABEL = {
-    BA: "LV Baden",
-    BW: "LV Baden-Württemberg",
-    BAY: "LV Bayern",
-    BY: "LV Bayern",
-    BE: "LV Berlin",
-    BB: "LV Brandenburg",
-    HB: "LV Bremen",
-    HH: "LV Hamburg",
-    HE: "LV Hessen",
-    MV: "LV Mecklenburg-Vorp.",
-    NI: "LV Niedersachsen",
-    NR: "LV Nordrhein",
-    NRH: "LV Nordrhein",
-    NO: "LV Nordrhein",
-    NW: "LV Nordrhein",
-    NRW: "LV Nordrhein-Westfalen",
-    WE: "LV Westfalen",
-    WF: "LV Westfalen",
-    WL: "LV Westfalen",
-    RP: "LV Rheinland-Pfalz",
-    SL: "LV Saarland",
-    SN: "LV Sachsen",
-    ST: "LV Sachsen-Anhalt",
-    SH: "LV Schleswig-Holstein",
-    TH: "LV Thüringen",
-    WU: "LV Württemberg",
-    WUE: "LV Württemberg",
-    "WÜ": "LV Württemberg"
-  };
-
   function iso3FromLand(landName) {
     return LAND_TO_ISO3[String(landName || "").trim()] || "—";
   }
@@ -246,12 +215,9 @@
       ""
     ).trim();
 
-    const lvCode = String(
-      basis?.LV_state ??
-      a?.LV_state ??
-      a?.lv_state ??
-      ""
-    ).trim().toUpperCase();
+    const { capFile: lvCapFile } = global.ProfileLv.resolve(
+      basis?.LV_state ?? basis?.lv_state ?? a?.LV_state ?? a?.lv_state
+    );
 
     const bvCode = normalizeBVCode(
       basis?.BV_natio ??
@@ -265,15 +231,7 @@
       ""
     ).trim().toUpperCase();
 
-    let label = ogKey;
-
-    if (startrecht === "LV" && lvCode) {
-      label = LV_STATE_LABEL[lvCode] || lvCode;
-    } else if (startrecht === "BV" && bvCode) {
-      label = ISO3_TO_EN[bvCode] || bvCode;
-    }
-
-    return { ogKey, lvCode, bvCode, startrecht, label };
+    return { ogKey, lvCapFile, bvCode, startrecht };
   }
 
   function currentOrtsgruppeFromMeets(a) {
@@ -281,33 +239,24 @@
     return aff.ogKey || String(a?.ortsgruppe || "").trim();
   }
 
-  function capKeyVariantsFromOrtsgruppe(rawOG) {
+  function capFilesFromOrtsgruppe(rawOG) {
     const og = String(rawOG || "").trim();
     if (!og) return [];
     return [...new Set([
       og.replace(/[\/\\]/g, "-"),
       og.replace(/[\/\\]/g, "")
-    ].filter(Boolean))];
+    ].filter(Boolean))].map((key) => `Cap-${key}.svg`);
   }
 
   function capCandidatesAvatar(aff) {
-    const ogKey = String(aff?.ogKey || "").trim();
-    const lvCode = String(aff?.lvCode || "").trim().toUpperCase();
-    const bvCode = String(aff?.bvCode || "").trim().toUpperCase();
-    const sr = String(aff?.startrecht || "").trim().toUpperCase();
+    const { ogKey, lvCapFile, bvCode, startrecht } = aff;
+    const bvCapFile = bvCode ? `Cap-${bvCode}.svg` : "";
+    const overlayFiles = startrecht === "BV" ? [bvCapFile, lvCapFile] : [lvCapFile, bvCapFile];
 
-    const out = [];
-    capKeyVariantsFromOrtsgruppe(ogKey).forEach((key) => out.push({ key, overlay: false }));
-
-    const pushOverlay = (k) => {
-      const kk = String(k || "").trim();
-      if (kk) out.push({ key: kk, overlay: true });
-    };
-
-    if (sr === "BV") { pushOverlay(bvCode); pushOverlay(lvCode); }
-    else { pushOverlay(lvCode); pushOverlay(bvCode); }
-
-    return out;
+    return [
+      ...capFilesFromOrtsgruppe(ogKey).map((file) => ({ file, overlay: false })),
+      ...overlayFiles.filter(Boolean).map((file) => ({ file, overlay: true }))
+    ];
   }
 
   function applyCapFallback(img, hostEl, seq, {
@@ -325,7 +274,7 @@
     const load = () => {
       const entry = seq[i];
       hostEl.classList.toggle(overlayClass, !!entry.overlay);
-      img.src = `${FLAG_BASE_URL}/Cap-${encodeURIComponent(entry.key)}.svg`;
+      img.src = `${FLAG_BASE_URL}/${encodeURIComponent(entry.file)}`;
     };
 
     img.onerror = () => {
@@ -402,13 +351,13 @@
     const bvRaw = m.BV_natio ?? m.BV_nation ?? "";
 
     const ogKey = String(ogRaw || "").trim();
-    const lvCode = String(lvRaw || "").trim().toUpperCase();
+    const lv = global.ProfileLv.resolve(lvRaw);
     const bvCode = normalizeBVCode(bvRaw);
 
     let label;
 
-    if (startRaw === "LV" && lvCode) {
-      label = LV_STATE_LABEL[lvCode] || lvCode;
+    if (startRaw === "LV" && lv.code) {
+      label = lv.label;
     } else if (startRaw === "BV" && bvCode) {
       label = ISO3_TO_EN[bvCode] || bvCode || String(bvRaw || "").trim();
     } else {
@@ -418,7 +367,7 @@
     return {
       label,
       ogKey,
-      lvCode,
+      lvCapFile: lv.capFile,
       bvCode,
       startrecht: startRaw
     };
@@ -427,38 +376,33 @@
   function buildOgCapCell(ogInfo) {
     const cell = h("span", { class: "m-ogcap-cell" });
 
-    const { ogKey, lvCode, bvCode, startrecht, label } = ogInfo;
-    const ogEntries = (overlay) => capKeyVariantsFromOrtsgruppe(ogKey).map((key) => ({ key, overlay }));
+    const { ogKey, lvCapFile, bvCode, startrecht, label } = ogInfo;
+    const bvCapFile = bvCode ? `Cap-${bvCode}.svg` : "";
+    const ogEntries = (overlay) => capFilesFromOrtsgruppe(ogKey).map((file) => ({ file, overlay }));
 
     let seq = [];
 
-    if (startrecht === "OG") {
+    if (startrecht === "LV") {
       seq = [
-        ...ogEntries(false),
-        { key: lvCode, overlay: true },
-        { key: bvCode, overlay: true }
-      ];
-    } else if (startrecht === "LV") {
-      seq = [
-        { key: lvCode, overlay: false },
+        { file: lvCapFile, overlay: false },
         ...ogEntries(true),
-        { key: bvCode, overlay: true }
+        { file: bvCapFile, overlay: true }
       ];
     } else if (startrecht === "BV") {
       seq = [
-        { key: bvCode, overlay: false },
+        { file: bvCapFile, overlay: false },
         ...ogEntries(true),
-        { key: lvCode, overlay: true }
+        { file: lvCapFile, overlay: true }
       ];
     } else {
       seq = [
         ...ogEntries(false),
-        { key: lvCode, overlay: true },
-        { key: bvCode, overlay: true }
+        { file: lvCapFile, overlay: true },
+        { file: bvCapFile, overlay: true }
       ];
     }
 
-    seq = seq.filter(entry => entry.key && String(entry.key).trim() !== "");
+    seq = seq.filter(entry => entry.file);
 
     let currentIndex = 0;
     let noneUsed = false;
@@ -479,7 +423,7 @@
     const img = h("img", {
       class: "m-ogcap-icon",
       src: "",
-      alt: label || seq[0].key,
+      alt: label || seq[0].file.slice(4, -4),
       loading: "lazy",
       decoding: "async",
       onerror: (e) => {
@@ -503,7 +447,7 @@
       } else {
         cell.classList.remove("ogcap-overlay");
       }
-      img.src = `${FLAG_BASE_URL}/Cap-${encodeURIComponent(entry.key)}.svg`;
+      img.src = `${FLAG_BASE_URL}/${encodeURIComponent(entry.file)}`;
     }
     applyCandidate();
 
