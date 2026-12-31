@@ -73,6 +73,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
   const BESTS_STATE = {
     pool: "50",
+    year: null,
     limit: 5,
     personalOnly: true,
     ageGroup: "open"
@@ -1139,44 +1140,59 @@ document.addEventListener("DOMContentLoaded", () => {
     return /^OMS\s*-/i.test(normalize(meetName));
   }
 
+  function isBestenlisteRow(group, row) {
+    if (!groupMatchesRow(group, row) || !normalize(row[COLS.name])) return false;
+    if (isInvalidResultMark(row[COLS.pMehrkampf])) return false;
+    return !((group.kind === "lv" || group.kind === "bv") && isOmsMeet(row[COLS.meetName]));
+  }
+
+  function getBestenlisteTime(row, discipline, meetYear) {
+    if (isInvalidResultMark(row[discipline.placeCol])) return null;
+    if (discipline.key === "z100k" && meetYear < 2007) return null;
+    return parseTimeToSec(row[discipline.col]);
+  }
+
+  function getBestenlisteYears(rows, group) {
+    const years = new Set();
+    for (const row of rows) {
+      if (!row || !normalizePool(row[COLS.pool]) || !isBestenlisteRow(group, row)) continue;
+      const year = getYearFromISO(excelSerialToISO(row[COLS.excelDate]));
+      if (year < 1900 || years.has(year)) continue;
+      if (DISCIPLINES.some((discipline) => Number.isFinite(getBestenlisteTime(row, discipline, year)))) {
+        years.add(year);
+      }
+    }
+    return [...years].sort((a, b) => b - a);
+  }
+
   function buildBestenliste(rows, group, settings) {
     const byDiscipline = new Map();
     const personalBest = new Map();
     const showAffiliationAvatar = !!group;
-    const excludeOmsMeets = group?.kind === "lv" || group?.kind === "bv";
 
     DISCIPLINES.forEach((discipline) => {
       byDiscipline.set(discipline.key, { m: [], w: [] });
     });
 
     for (const row of Array.isArray(rows) ? rows : []) {
-      if (!row || !groupMatchesRow(group, row)) continue;
-      if (normalizePool(row[COLS.pool]) !== settings.pool) continue;
+      if (!row || normalizePool(row[COLS.pool]) !== settings.pool || !isBestenlisteRow(group, row)) continue;
 
       const name = normalize(row[COLS.name]);
-      if (!name) continue;
-
       const gender = normalizeGender(row[COLS.gender]);
       const dateIso = excelSerialToISO(row[COLS.excelDate]);
+      const meetYear = getYearFromISO(dateIso);
+      if (settings.year && meetYear !== settings.year) continue;
       const birthYear = parseTwoDigitYearWithMeetYear(row[COLS.yy2], dateIso);
       if (!matchesAgeGroup(settings, birthYear, dateIso)) continue;
 
       const meetName = normalize(row[COLS.meetName]);
-      if (excludeOmsMeets && isOmsMeet(meetName)) continue;
 
       const athleteId = makeAthleteId(name, gender, birthYear);
       const affiliation = getRowAffiliation(row);
       const affiliationGroup = showAffiliationAvatar ? findBestenlisteAffiliationGroup(affiliation) : null;
-      if (isInvalidResultMark(row[COLS.pMehrkampf])) continue;
 
       for (const discipline of DISCIPLINES) {
-        if (isInvalidResultMark(row[discipline.placeCol])) continue;
-        if (discipline.key === "z100k") {
-          const meetYear = getYearFromISO(dateIso);
-          if (Number.isFinite(meetYear) && meetYear < 2007) continue;
-        }
-
-        const seconds = parseTimeToSec(row[discipline.col]);
+        const seconds = getBestenlisteTime(row, discipline, meetYear);
         if (!Number.isFinite(seconds)) continue;
 
         const entry = {
@@ -1220,7 +1236,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function createBestenlisteControls(panel, group) {
+  function createBestenlisteControls(panel, group, years) {
+    const refresh = () => renderBestenliste(panel, group, years);
     const createPoolButton = (pool) =>
       h(
         "button",
@@ -1230,7 +1247,7 @@ document.addEventListener("DOMContentLoaded", () => {
           "aria-pressed": BESTS_STATE.pool === pool ? "true" : "false",
           onclick: () => {
             BESTS_STATE.pool = pool;
-            renderBestenliste(panel, group);
+            refresh();
           }
         },
         `${pool} m`
@@ -1245,11 +1262,25 @@ document.addEventListener("DOMContentLoaded", () => {
           "aria-pressed": BESTS_STATE.ageGroup === ageGroup ? "true" : "false",
           onclick: () => {
             BESTS_STATE.ageGroup = ageGroup;
-            renderBestenliste(panel, group);
+            refresh();
           }
         },
         label
       );
+
+    const yearSelect = h(
+      "select",
+      {
+        class: "club-bests-select",
+        "aria-label": "Jahr",
+        onchange: (event) => {
+          BESTS_STATE.year = Number(event.target.value) || null;
+          refresh();
+        }
+      },
+      h("option", { value: "", selected: !BESTS_STATE.year }, "Gesamt"),
+      years.map((year) => h("option", { value: year, selected: year === BESTS_STATE.year }, String(year)))
+    );
 
     const limitSelect = h(
       "select",
@@ -1258,7 +1289,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "aria-label": "Anzahl der Platzierungen",
         onchange: (event) => {
           BESTS_STATE.limit = Number(event.target.value) || 5;
-          renderBestenliste(panel, group);
+          refresh();
         }
       },
       [3, 5, 10].map((value) =>
@@ -1274,7 +1305,7 @@ document.addEventListener("DOMContentLoaded", () => {
         checked: BESTS_STATE.personalOnly,
         onchange: (event) => {
           BESTS_STATE.personalOnly = !!event.target.checked;
-          renderBestenliste(panel, group);
+          refresh();
         }
       }),
       h("span", {}, "Bestzeit pro Sportler")
@@ -1301,6 +1332,12 @@ document.addEventListener("DOMContentLoaded", () => {
       ),
       h(
         "div",
+        { class: "club-bests-control-group" },
+        h("span", { class: "club-bests-control-label" }, "Jahr"),
+        yearSelect
+      ),
+      h(
+        "div",
         { class: "club-bests-control-group", "aria-label": "Altersklasse" },
         h("span", { class: "club-bests-control-label" }, "Altersklasse"),
         h("div", { class: "club-bests-seg" }, createAgeButton("open", "Offen"), createAgeButton("u19", "U19"))
@@ -1316,10 +1353,15 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  function getBestenlisteSettingsSummary() {
-    const ageGroup = BESTS_STATE.ageGroup === "u19" ? "U19" : "Offen";
-    const mode = BESTS_STATE.personalOnly ? "Bestzeit pro Sportler" : "Alle Zeiten";
-    return `${BESTS_STATE.pool} m | ${ageGroup} | Top ${BESTS_STATE.limit} | ${mode}`;
+  function getBestenlisteTitle(group, year) {
+    const ranking = year ? `Saison-Rangliste ${year}` : "Bestenliste";
+    return `${getGroupDisplayName(group)} - ${ranking}`;
+  }
+
+  function getBestenlisteSettingsSummary(settings = BESTS_STATE) {
+    const ageGroup = settings.ageGroup === "u19" ? "U19" : "Offen";
+    const mode = settings.personalOnly ? "Bestzeit pro Sportler" : "Alle Zeiten";
+    return `${settings.pool} m | ${ageGroup} | Top ${settings.limit} | ${mode}`;
   }
 
   function formatDateLocalDE(date = new Date()) {
@@ -1356,7 +1398,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getBestenlistePdfFileName(group, date = new Date()) {
     return [
-      "Bestenliste",
+      BESTS_STATE.year ? `Saison-Rangliste_${BESTS_STATE.year}` : "Bestenliste",
       `${BESTS_STATE.pool}m`,
       sanitizePdfFileNamePart(getGroupDisplayName(group)),
       formatDateLocalDE(date).replace(/[<>:"/\\|?*]+/g, "-")
@@ -1368,7 +1410,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "header",
       { class: "club-bests-print-header" },
       h("p", { class: "club-bests-print-kicker" }, getBestenlisteHeaderKicker(group, scoreData)),
-      h("h2", {}, `${getGroupDisplayName(group)} - Bestenliste`),
+      h("h2", {}, getBestenlisteTitle(group, BESTS_STATE.year)),
       h("p", { class: "club-bests-print-meta" }, getBestenlisteSettingsSummary())
     );
   }
@@ -2074,14 +2116,14 @@ document.addEventListener("DOMContentLoaded", () => {
     return new Blob([bytes], { type: "application/pdf" });
   }
 
-  async function createBestenlistePdfBlob(group, data, generatedAt = new Date(), fileName = "", standDate = generatedAt, scoreData = null) {
+  async function createBestenlistePdfBlob(group, data, settings, standDate, scoreData) {
     const showAffiliationAvatars = group?.kind === "lv" || group?.kind === "bv";
     const pdfAvatarAssets = await buildPdfAvatarAssets(data, group, showAffiliationAvatars);
     const pdfFontAssets = await loadBestenlistePdfFonts();
     const headerAvatar = pdfAvatarAssets.avatarsByGroupId.get(group?.id);
-    const pdfMetaSummary = `${getBestenlisteSettingsSummary()} | ${getBestenlisteStandSummary(standDate)}`;
+    const pdfMetaSummary = `${getBestenlisteSettingsSummary(settings)} | ${getBestenlisteStandSummary(standDate)}`;
     const pdfKicker = getBestenlisteHeaderKicker(group, scoreData);
-    const displayName = getGroupDisplayName(group);
+    const pdfTitle = getBestenlisteTitle(group, settings.year);
     const pageWidth = 595.28;
     const pageHeight = 841.89;
     const margin = 28;
@@ -2130,10 +2172,12 @@ document.addEventListener("DOMContentLoaded", () => {
       y += 15;
       const genderX = pageWidth - margin - headingWidth(genderTitle, 12);
       const titleWidth = genderX - headerTextX - 20;
-      let title = `${displayName} - Bestenliste`;
+      let title = pdfTitle;
       if (headingWidth(title, 14) > titleWidth) {
-        while (title.length && headingWidth(`${title}...`, 14) > titleWidth) title = title.slice(0, -1);
-        title += "...";
+        let name = getGroupDisplayName(group);
+        const suffix = pdfTitle.slice(name.length);
+        while (name.length && headingWidth(`${name}...${suffix}`, 14) > titleWidth) name = name.slice(0, -1);
+        title = `${name}...${suffix}`;
       }
       writer.text(headerTextX, y, title, 14, "F2", PDF_COLORS.text);
       writer.text(genderX, y, genderTitle, 12, "F2", genderColor);
@@ -2246,12 +2290,11 @@ document.addEventListener("DOMContentLoaded", () => {
     renderGender("women", "Frauen");
     renderGender("men", "Männer");
     if (commands.length) pages.push(commands);
-    return buildPdfBlob(pages, pdfAvatarAssets.resources, pdfFontAssets, {
-      title: fileName ? fileName.replace(/\.pdf$/i, "") : `${displayName} - Bestenliste`
-    });
+    return buildPdfBlob(pages, pdfAvatarAssets.resources, pdfFontAssets, { title: pdfTitle });
   }
 
   async function openBestenlistePdf(group) {
+    const settings = { ...BESTS_STATE };
     const generatedAt = new Date();
     const fileName = getBestenlistePdfFileName(group, generatedAt);
     const tab = window.open("", "_blank");
@@ -2263,13 +2306,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const rows = await getBestenlisteRows();
       const standDate = getLatestDatabaseMeetDateIso(rows) || generatedAt;
       const [data, scoreData] = await Promise.all([
-        Promise.resolve(buildBestenliste(rows, group, BESTS_STATE)),
+        Promise.resolve(buildBestenliste(rows, group, settings)),
         getClubLscScorePromise(group).catch((error) => {
           console.warn("Club-LSC konnte für die PDF nicht berechnet werden:", error);
           return null;
         })
       ]);
-      const blob = await createBestenlistePdfBlob(group, data, generatedAt, fileName, standDate, scoreData);
+      const blob = await createBestenlistePdfBlob(group, data, settings, standDate, scoreData);
       const url = URL.createObjectURL(blob);
 
       if (tab) {
@@ -2735,7 +2778,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return getBestenlisteRows.promise;
   }
 
-  async function renderBestenliste(panel, group) {
+  async function renderBestenliste(panel, group, years) {
     if (!panel || !group) return;
 
     const expandedDisciplines = new Set(
@@ -2744,12 +2787,13 @@ document.addEventListener("DOMContentLoaded", () => {
     panel.innerHTML = "";
     const printHeader = renderBestenlistePrintHeader(group);
     panel.appendChild(printHeader);
-    panel.appendChild(createBestenlisteControls(panel, group));
     const content = h("div", { class: "club-bests-content" }, h("div", { class: "club-bests-status" }, "Bestenliste wird geladen ..."));
     panel.appendChild(content);
 
     try {
       const rows = await getBestenlisteRows();
+      const availableYears = years ?? getBestenlisteYears(rows, group);
+      panel.insertBefore(createBestenlisteControls(panel, group, availableYears), content);
       const data = buildBestenliste(rows, group, BESTS_STATE);
       getClubLscScorePromise(group)
         .then((scoreData) => {
@@ -3349,6 +3393,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function openGroup(group) {
     if (!group) return;
 
+    BESTS_STATE.year = null;
     setHero(group);
 
     const url = new URL(window.location.href);
